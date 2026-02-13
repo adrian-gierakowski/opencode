@@ -60,6 +60,29 @@ nix run nixpkgs#opencode           # or github:anomalyco/opencode for latest dev
 > [!TIP]
 > Remove versions older than 0.1.x before installing.
 
+### Building from Source
+
+To build from source with Nix:
+
+```bash
+git clone https://github.com/anomalyco/opencode
+cd opencode
+nix build
+./result/bin/opencode --version
+```
+
+To run the latest version directly:
+
+```bash
+nix run
+```
+
+To enter a development shell:
+
+```bash
+nix develop
+```
+
 ### Desktop App (BETA)
 
 OpenCode is also available as a desktop application. Download directly from the [releases page](https://github.com/anomalyco/opencode/releases) or [opencode.ai/download](https://opencode.ai/download).
