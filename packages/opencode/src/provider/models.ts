@@ -104,6 +104,8 @@ export namespace ModelsDev {
   }
 
   export async function refresh() {
+    if (Flag.OPENCODE_DISABLE_MODELS_FETCH) return
+
     const file = Bun.file(filepath)
     const result = await fetch(`${url()}/api.json`, {
       headers: {
@@ -120,14 +122,16 @@ export namespace ModelsDev {
       ModelsDev.Data.reset()
     }
   }
-}
 
-if (!Flag.OPENCODE_DISABLE_MODELS_FETCH) {
-  ModelsDev.refresh()
-  setInterval(
-    async () => {
-      await ModelsDev.refresh()
-    },
-    60 * 1000 * 60,
-  ).unref()
+  export function init() {
+    if (!Flag.OPENCODE_DISABLE_MODELS_FETCH) {
+      ModelsDev.refresh()
+      setInterval(
+        async () => {
+          await ModelsDev.refresh()
+        },
+        60 * 1000 * 60,
+      ).unref()
+    }
+  }
 }

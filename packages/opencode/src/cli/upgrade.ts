@@ -5,6 +5,7 @@ import { Installation } from "@/installation"
 
 export async function upgrade() {
   const config = await Config.global()
+  if (config.offline) return
   const method = await Installation.method()
   const latest = await Installation.latest(method).catch(() => {})
   if (!latest) return

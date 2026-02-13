@@ -153,17 +153,19 @@ export namespace Skill {
     }
 
     // Download and load skills from URLs
-    for (const url of config.skills?.urls ?? []) {
-      const list = await Discovery.pull(url)
-      for (const dir of list) {
-        dirs.add(dir)
-        for await (const match of SKILL_GLOB.scan({
-          cwd: dir,
-          absolute: true,
-          onlyFiles: true,
-          followSymlinks: true,
-        })) {
-          await addSkill(match)
+    if (!config.offline && !Flag.OPENCODE_OFFLINE) {
+      for (const url of config.skills?.urls ?? []) {
+        const list = await Discovery.pull(url)
+        for (const dir of list) {
+          dirs.add(dir)
+          for await (const match of SKILL_GLOB.scan({
+            cwd: dir,
+            absolute: true,
+            onlyFiles: true,
+            followSymlinks: true,
+          })) {
+            await addSkill(match)
+          }
         }
       }
     }

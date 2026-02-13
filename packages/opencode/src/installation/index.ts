@@ -194,6 +194,7 @@ export namespace Installation {
   export const USER_AGENT = `opencode/${CHANNEL}/${VERSION}/${Flag.OPENCODE_CLIENT}`
 
   export async function latest(installMethod?: Method) {
+    if (Flag.OPENCODE_OFFLINE) return VERSION
     const detectedMethod = installMethod || (await method())
 
     if (detectedMethod === "brew") {

@@ -65,6 +65,15 @@ export namespace Config {
   }
 
   export const state = Instance.state(async () => {
+    const globalConfig = await global()
+    const offline = globalConfig.offline || Flag.OPENCODE_OFFLINE
+
+    if (offline) {
+      process.env.OPENCODE_OFFLINE = "true"
+    } else {
+      ModelsDev.init()
+    }
+
     const auth = await Auth.all()
 
     // Config loading order (low -> high precedence): https://opencode.ai/docs/config#precedence-order
@@ -76,28 +85,31 @@ export namespace Config {
     // 6) Inline config (OPENCODE_CONFIG_CONTENT)
     // Managed config directory is enterprise-only and always overrides everything above.
     let result: Info = {}
-    for (const [key, value] of Object.entries(auth)) {
-      if (value.type === "wellknown") {
-        process.env[value.key] = value.token
-        log.debug("fetching remote config", { url: `${key}/.well-known/opencode` })
-        const response = await fetch(`${key}/.well-known/opencode`)
-        if (!response.ok) {
-          throw new Error(`failed to fetch remote config from ${key}: ${response.status}`)
+
+    if (!offline) {
+      for (const [key, value] of Object.entries(auth)) {
+        if (value.type === "wellknown") {
+          process.env[value.key] = value.token
+          log.debug("fetching remote config", { url: `${key}/.well-known/opencode` })
+          const response = await fetch(`${key}/.well-known/opencode`)
+          if (!response.ok) {
+            throw new Error(`failed to fetch remote config from ${key}: ${response.status}`)
+          }
+          const wellknown = (await response.json()) as any
+          const remoteConfig = wellknown.config ?? {}
+          // Add $schema to prevent load() from trying to write back to a non-existent file
+          if (!remoteConfig.$schema) remoteConfig.$schema = "https://opencode.ai/config.json"
+          result = mergeConfigConcatArrays(
+            result,
+            await load(JSON.stringify(remoteConfig), `${key}/.well-known/opencode`),
+          )
+          log.debug("loaded remote config from well-known", { url: key })
         }
-        const wellknown = (await response.json()) as any
-        const remoteConfig = wellknown.config ?? {}
-        // Add $schema to prevent load() from trying to write back to a non-existent file
-        if (!remoteConfig.$schema) remoteConfig.$schema = "https://opencode.ai/config.json"
-        result = mergeConfigConcatArrays(
-          result,
-          await load(JSON.stringify(remoteConfig), `${key}/.well-known/opencode`),
-        )
-        log.debug("loaded remote config from well-known", { url: key })
       }
     }
 
     // Global user config overrides remote config.
-    result = mergeConfigConcatArrays(result, await global())
+    result = mergeConfigConcatArrays(result, globalConfig)
 
     // Custom config path overrides global config.
     if (Flag.OPENCODE_CONFIG) {
@@ -163,6 +175,7 @@ export namespace Config {
 
       deps.push(
         iife(async () => {
+          if (offline) return
           const shouldInstall = await needsInstall(dir)
           if (shouldInstall) await installDependencies(dir)
         }),
@@ -1004,6 +1017,10 @@ export namespace Config {
   export const Info = z
     .object({
       $schema: z.string().optional().describe("JSON schema reference for configuration validation"),
+      offline: z
+        .boolean()
+        .optional()
+        .describe("Run in offline mode, disabling all external requests (except LLM providers)"),
       theme: z.string().optional().describe("Theme name to use for the interface"),
       keybinds: Keybinds.optional().describe("Custom keybind configurations"),
       logLevel: Log.Level.optional().describe("Log level"),
